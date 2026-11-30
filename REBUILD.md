@@ -45,7 +45,7 @@ Four manifesto principles run through the site (homepage section + dedicated
 
 ```
 app/
-├── layout.tsx                       Root metadata, OG defaults, optional Plausible script
+├── layout.tsx                       Root metadata, OG defaults, Consiva consent SDK, optional Plausible script
 ├── page.tsx                         Homepage (Hero, Pillars, Work, Manifesto teaser, Tech, Writing, CTA)
 ├── robots.ts                        Dynamic robots.txt
 ├── sitemap.ts                       Dynamic sitemap from blog.json + work.json + static routes
@@ -176,6 +176,23 @@ Earlier iterations of this rebuild used Firebase Firestore, then Resend, then
 a `/api/save-contact` server proxy. All removed in favor of direct
 client → Web3Forms — simpler, no server cold-start latency, no 502s from
 flaky backends, and the access key is meant to be public anyway.
+
+---
+
+## Cookie consent
+
+`app/layout.tsx` loads the **Consiva** consent SDK (`https://api.consiva.ai/sdk.js`,
+domain ID `b0301a10-771a-4cbf-9d7e-34a13905e6c7`) as the very first element in
+`<head>`. It is deliberately a plain synchronous `<script>`, not `next/script`,
+so it runs before any other script (including Plausible) can load. Keep it first
+when adding new head scripts.
+
+The contact form records consent through `lib/consent.ts`. Visitors must tick
+"I agree to the terms and conditions." before the form sends. On a valid submit,
+`submitFormConsent()` passes Consiva every field tagged `data-cmp-pii="Column"`
+(currently `Name`, `EmailID`, `Message`). To capture a new PII field, add the
+attribute; no JS change is needed. If the SDK is blocked or missing, the
+enquiry still goes to Web3Forms and a warning is logged.
 
 ---
 

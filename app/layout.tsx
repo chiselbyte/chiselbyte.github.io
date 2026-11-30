@@ -78,6 +78,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        {/* Consiva consent SDK. Must stay the first script in <head> and stay
+            a plain, synchronous <script> (not next/script) so it runs before
+            any other script — analytics included — can load or set cookies. */}
+        <script
+          src="https://api.consiva.ai/sdk.js"
+          data-domain-id="b0301a10-771a-4cbf-9d7e-34a13905e6c7"
+          data-api-url="https://api.consiva.ai"
+        />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         {/* Favicons come from app/icon.png + app/apple-icon.png (file-based
             metadata). Previously this pointed at the 1024x1024, 1.2 MB

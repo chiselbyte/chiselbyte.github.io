@@ -4,11 +4,16 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import { PRICING_HREF } from "@/lib/pricing";
 import { trackEvent } from "@/lib/analytics";
+import { submitFormConsent } from "@/lib/consent";
 
 const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
 const WEB3FORMS_ACCESS_KEY =
   process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY ??
   "ae3443be-c087-438d-85a5-c2f247a640de";
+
+/** Must match the checkbox label word for word: Consiva stores it as the
+ *  exact text the visitor agreed to. */
+const CONSENT_TEXT = "I agree to the terms and conditions.";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -40,7 +45,7 @@ const TOPICS = [
   "Something else",
 ];
 
-type FieldName = "name" | "email" | "message";
+type FieldName = "name" | "email" | "message" | "consent";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 const inputClasses =
@@ -59,7 +64,7 @@ export default function ContactPage() {
   /** Move focus to the first field that failed validation, so keyboard and
    *  screen-reader users land on the problem instead of hunting for it. */
   function focusFirstError(errors: FieldErrors) {
-    const order: FieldName[] = ["name", "email", "message"];
+    const order: FieldName[] = ["name", "email", "message", "consent"];
     const first = order.find((field) => errors[field]);
     if (first) {
       formRef.current?.querySelector<HTMLElement>(`#contact-${first}`)?.focus();
@@ -133,6 +138,7 @@ export default function ContactPage() {
                 // NOTE: read `.checked`, not `.value`. A checkbox's `value` is the
                 // string "on" whether or not it is ticked, so testing `.value`
                 // discarded every real submission while still showing "Thank you".
+                const consent = (form.elements.namedItem("consent") as HTMLInputElement)?.checked ?? false;
                 const botcheck = (form.elements.namedItem("botcheck") as HTMLInputElement)?.checked ?? false;
 
                 if (botcheck) {
@@ -149,12 +155,21 @@ export default function ContactPage() {
                   errors.email = "Enter a valid email address, like you@company.com.";
                 }
                 if (!message) errors.message = "Tell us what you're trying to build.";
+                if (!consent) errors.consent = "Tick the box to agree before sending.";
 
                 if (Object.keys(errors).length > 0) {
                   setFieldErrors(errors);
                   focusFirstError(errors);
                   return;
                 }
+
+                // Record consent with Consiva before sending. Never blocks the
+                // enquiry if the SDK is unavailable.
+                submitFormConsent(form, {
+                  formType: "ContactUs",
+                  formLabel: "Contact Us Form",
+                  consentText: CONSENT_TEXT,
+                });
 
                 trackEvent("contact_form_submit");
                 setSubmitting(true);
@@ -208,6 +223,7 @@ export default function ContactPage() {
                   type="text"
                   id="contact-name"
                   name="name"
+                  data-cmp-pii="Name"
                   autoComplete="name"
                   className={fieldErrors.name ? inputErrorClasses : inputClasses}
                   placeholder="Your Name"
@@ -230,6 +246,7 @@ export default function ContactPage() {
                   type="email"
                   id="contact-email"
                   name="email"
+                  data-cmp-pii="EmailID"
                   autoComplete="email"
                   className={fieldErrors.email ? inputErrorClasses : inputClasses}
                   placeholder="you@email.com"
@@ -265,6 +282,7 @@ export default function ContactPage() {
                 <textarea
                   id="contact-message"
                   name="message"
+                  data-cmp-pii="Message"
                   className={fieldErrors.message ? inputErrorClasses : inputClasses}
                   rows={5}
                   placeholder="The problem, roughly where it sits today, and what shipping would look like. Rough is fine — we'll ask the rest."
@@ -295,6 +313,25 @@ export default function ContactPage() {
                 autoComplete="off"
                 aria-hidden="true"
               />
+              <div>
+                <label htmlFor="contact-consent" className="flex items-start gap-3 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    id="contact-consent"
+                    name="consent"
+                    required
+                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-green-700 focus:ring-2 focus:ring-green-700"
+                    aria-invalid={fieldErrors.consent ? true : undefined}
+                    aria-describedby={fieldErrors.consent ? "contact-consent-error" : undefined}
+                  />
+                  <span>{CONSENT_TEXT}</span>
+                </label>
+                {fieldErrors.consent && (
+                  <p id="contact-consent-error" className="mt-1 text-sm text-red-700">
+                    {fieldErrors.consent}
+                  </p>
+                )}
+              </div>
               <button
                 type="submit"
                 disabled={submitting}
